@@ -48,7 +48,7 @@ export default class OnThisDayPlugin extends Plugin {
     private get currentDate(): moment.Moment {
         const currentNote = this.app.workspace.getActiveFile();
         return currentNote && this.isDailyNote(currentNote)
-            ? moment(currentNote.basename, this.format)
+            ? this.momentFromNote(currentNote)
             : moment();
     }
 
@@ -56,28 +56,32 @@ export default class OnThisDayPlugin extends Plugin {
         return this.currentDate.format(this.format);
     }
 
+    private momentFromNote(note: TFile): moment.Moment {
+        const trimmedPath = note.path.slice(this.folder.length, -".md".length);
+        return moment(trimmedPath, this.format);
+    }
+
     private isDailyNote(note: TFile): boolean {
         return (
             note.extension === "md" &&
             note.path.startsWith(this.folder) &&
-            moment(note.basename, this.format).isValid()
+            this.momentFromNote(note).isValid()
         );
     }
 
     notes: TFile[] = [];
     private getDailyNotes(): TFile[] {
-        const { currentDate, format } = this;
         const dailyNotes = this.app.vault
             .getFiles()
             .filter((note) => this.isDailyNote(note))
             .map((note) => ({
                 note,
-                date: moment(note.basename, format),
+                date: this.momentFromNote(note),
             }))
             .filter(({ date }) => {
                 return (
-                    date.date() === currentDate.date() &&
-                    date.month() === currentDate.month()
+                    date.date() === this.currentDate.date() &&
+                    date.month() === this.currentDate.month()
                 );
             })
             .sort((a, b) => b.date.valueOf() - a.date.valueOf())
